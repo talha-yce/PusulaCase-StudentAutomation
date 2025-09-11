@@ -180,4 +180,35 @@ public class StudentsController : ControllerBase
         return Ok(myGrades);
     }
 
+    [HttpGet("my-attendances")]
+    [Authorize(Roles = "Student")]
+    public async Task<IActionResult> GetMyAttendances()
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            return Unauthorized();
+        }
+        
+        var student = await _context.Students.FirstOrDefaultAsync(s => s.UserId == userId);
+        if (student == null)
+        {
+            return NotFound("Öğrenci bilgisi bulunamadı.");
+        }
+
+        var attendances = await _context.Attendances
+            .Include(a => a.Enrollment)
+                .ThenInclude(e => e.Course)
+            .Where(a => a.Enrollment.StudentId == student.Id)
+            .Select(a => new 
+            {
+                CourseName = a.Enrollment.Course.Name,
+                Date = a.Date,
+                IsPresent = a.IsPresent
+            })
+            .OrderByDescending(a => a.Date)
+            .ToListAsync();
+            
+        return Ok(attendances);
+    }
+
 }
